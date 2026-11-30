@@ -8,7 +8,11 @@ namespace LiveSplit.SubnauticaMarco.Configuration
         Freedom,
         BetterRngSurvival,
         BetterRngHardcore,
-        BetterRngCreative
+        BetterRngCreative,
+        FilteredSeedSurvival,
+        FilteredSeedHardcore,
+        FilteredSeedCreative,
+        EndSegmentPractice
     }
 
     public enum ExplosionPreset

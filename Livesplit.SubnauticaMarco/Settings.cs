@@ -66,9 +66,13 @@ namespace LiveSplit.SubnauticaMarco
                 "Hardcore (Vanilla)",
                 "Creative (Vanilla)",
                 "Freedom (Vanilla)",
-                "BetterRNG Survival (Speedrun Mod)",
-                "BetterRNG Hardcore (Speedrun Mod)",
-                "BetterRNG Creative (Speedrun Mod)"
+                "Survival (BetterRNG)",
+                "Hardcore (BetterRNG)",
+                "Creative (BetterRNG)",
+                "Survival (Filtered Seed)",
+                "Hardcore (Filtered Seed)",
+                "Creative (Filtered Seed)",
+                "End Segment (Practice Mod)"
             });
 
             explosionCheckBox = new CheckBox

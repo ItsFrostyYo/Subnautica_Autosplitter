@@ -250,8 +250,11 @@ namespace LiveSplit.SubnauticaMarco.Macros
 
                 await NativeInput.ClickAsync(process, profile.Play, 10, token).ConfigureAwait(false);
                 await Task.Delay(50, token).ConfigureAwait(false);
-                await NativeInput.ClickAsync(process, profile.NewGame, 30, token).ConfigureAwait(false);
-                await Task.Delay(50, token).ConfigureAwait(false);
+                if (profile.HasNewGame)
+                {
+                    await NativeInput.ClickAsync(process, profile.NewGame, 30, token).ConfigureAwait(false);
+                    await Task.Delay(50, token).ConfigureAwait(false);
+                }
                 await NativeInput.ClickAsync(process, profile.GameMode, 20, token).ConfigureAwait(false);
 
                 // Only after the final game-mode click returns successfully and cancellation is not requested.
@@ -710,7 +713,14 @@ namespace LiveSplit.SubnauticaMarco.Macros
 
         private static string FormatMode(ResetGameMode mode)
         {
-            return mode.ToString().Replace("Rng", "RNG ");
+            switch (mode)
+            {
+                case ResetGameMode.FilteredSeedSurvival: return "Survival (Filtered Seed)";
+                case ResetGameMode.FilteredSeedHardcore: return "Hardcore (Filtered Seed)";
+                case ResetGameMode.FilteredSeedCreative: return "Creative (Filtered Seed)";
+                case ResetGameMode.EndSegmentPractice: return "End Segment (Practice Mod)";
+                default: return mode.ToString().Replace("Rng", "RNG ");
+            }
         }
 
         private static string FormatTime(float seconds)

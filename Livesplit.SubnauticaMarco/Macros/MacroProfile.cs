@@ -12,6 +12,7 @@ namespace LiveSplit.SubnauticaMarco.Macros
         public Point Play { get; private set; }
         public Point NewGame { get; private set; }
         public Point GameMode { get; private set; }
+        public bool HasNewGame { get; private set; }
 
         public static MacroProfile Create(SubnauticaVersion version, ResetGameMode requestedMode)
         {
@@ -19,30 +20,62 @@ namespace LiveSplit.SubnauticaMarco.Macros
                 || version == SubnauticaVersion.Build2025;
             ResetGameMode mode = ResolveMode(requestedMode, modern);
 
+            MacroProfile profile;
             if (modern)
             {
-                return new MacroProfile
+                profile = new MacroProfile
                 {
                     Quit = new Point(mode == ResetGameMode.Hardcore ? 1067 : 1021, mode == ResetGameMode.Hardcore ? 691 : 728),
                     ConfirmQuit = new Point(903, 568),
                     ConfirmQuitAgain = new Point(830, 623),
                     Play = new Point(635, 728),
                     NewGame = new Point(1300, 569),
-                    GameMode = GetModernModePoint(mode)
+                    GameMode = GetModernModePoint(mode),
+                    HasNewGame = true
+                };
+            }
+            else
+            {
+                bool betterRng = IsBetterRng(requestedMode);
+                profile = new MacroProfile
+                {
+                    Quit = new Point(mode == ResetGameMode.Hardcore ? 1052 : mode == ResetGameMode.Creative ? 1012 : 1020,
+                        mode == ResetGameMode.Hardcore ? 662 : mode == ResetGameMode.Creative ? 686 : 689),
+                    ConfirmQuit = new Point(893, 553),
+                    ConfirmQuitAgain = new Point(830, 623),
+                    Play = new Point(635, 795),
+                    NewGame = betterRng ? new Point(1157, 662) : new Point(1373, 540),
+                    GameMode = GetLegacyModePoint(mode),
+                    HasNewGame = true
                 };
             }
 
-            bool betterRng = IsBetterRng(requestedMode);
-            return new MacroProfile
+            if (IsFilteredSeed(requestedMode))
             {
-                Quit = new Point(mode == ResetGameMode.Hardcore ? 1052 : mode == ResetGameMode.Creative ? 1012 : 1020,
-                    mode == ResetGameMode.Hardcore ? 662 : mode == ResetGameMode.Creative ? 686 : 689),
-                ConfirmQuit = new Point(893, 553),
-                ConfirmQuitAgain = new Point(830, 623),
-                Play = new Point(635, 795),
-                NewGame = betterRng ? new Point(1157, 662) : new Point(1373, 540),
-                GameMode = GetLegacyModePoint(mode)
-            };
+                profile.Play = new Point(644, 715);
+                profile.NewGame = new Point(1182, 912);
+
+                if (requestedMode == ResetGameMode.FilteredSeedHardcore)
+                {
+                    profile.GameMode = modern
+                        ? GetModernModePoint(ResetGameMode.Freedom)
+                        : GetLegacyModePoint(ResetGameMode.Freedom);
+                }
+                else if (requestedMode == ResetGameMode.FilteredSeedCreative)
+                {
+                    profile.GameMode = modern
+                        ? GetModernModePoint(ResetGameMode.Hardcore)
+                        : GetLegacyModePoint(ResetGameMode.Hardcore);
+                }
+            }
+            else if (requestedMode == ResetGameMode.EndSegmentPractice)
+            {
+                profile.Play = new Point(624, 636);
+                profile.GameMode = new Point(1173, 555);
+                profile.HasNewGame = false;
+            }
+
+            return profile;
         }
 
         private static Point GetLegacyModePoint(ResetGameMode mode)
@@ -69,6 +102,14 @@ namespace LiveSplit.SubnauticaMarco.Macros
 
         private static ResetGameMode ResolveMode(ResetGameMode mode, bool modern)
         {
+            switch (mode)
+            {
+                case ResetGameMode.FilteredSeedHardcore: return ResetGameMode.Hardcore;
+                case ResetGameMode.FilteredSeedCreative: return ResetGameMode.Creative;
+                case ResetGameMode.FilteredSeedSurvival:
+                case ResetGameMode.EndSegmentPractice: return ResetGameMode.Survival;
+            }
+
             if (!modern)
                 return mode;
 
@@ -86,6 +127,13 @@ namespace LiveSplit.SubnauticaMarco.Macros
             return mode == ResetGameMode.BetterRngSurvival
                 || mode == ResetGameMode.BetterRngHardcore
                 || mode == ResetGameMode.BetterRngCreative;
+        }
+
+        private static bool IsFilteredSeed(ResetGameMode mode)
+        {
+            return mode == ResetGameMode.FilteredSeedSurvival
+                || mode == ResetGameMode.FilteredSeedHardcore
+                || mode == ResetGameMode.FilteredSeedCreative;
         }
     }
 }
