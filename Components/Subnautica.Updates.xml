@@ -5,6 +5,14 @@
 			<file path="Components/LiveSplit.Subnautica.dll" status="changed"/>
 		</files>
 		<changelog>
+			<change>Fix Interact with Neptune Rocket Door Split.</change>
+		</changelog>
+	</update>
+    <update version="2.5.5.0">
+		<files>
+			<file path="Components/LiveSplit.Subnautica.dll" status="changed"/>
+		</files>
+		<changelog>
 			<change>Add Interact with Neptune Rocket Door Split.</change>
             <change>Added all Rocket Stages to Unlockable.cs as Unlockable Blueprints.</change>
 		</changelog>
