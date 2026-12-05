@@ -207,6 +207,8 @@ namespace LiveSplit.Subnautica
         CinematicEndSplit,
         [Description("Cinematic Start"), ToolTip("Splits when you start a cinematic, for example lifepod hatch animation/cutscene")]
         CinematicStartSplit,
+        [Description("Rocket Door Interaction"), ToolTip("Splits when you interact with the Neptune Rocket door. Uses Hand Prompt Exit and Enter Rocket. ")]
+        RocketDoorInteractSplit,
     }
     public class ToolTipAttribute : Attribute
     {

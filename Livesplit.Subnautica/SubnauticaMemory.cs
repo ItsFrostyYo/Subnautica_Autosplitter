@@ -275,6 +275,7 @@ namespace LiveSplit.Subnautica
                 { SplitName.AnyPortalSplit,          () => isPortalLoading.Current && !isPortalLoading.Old },
                 { SplitName.ReactorCoreRepairSplit, () => RadiationFixed.New && !RadiationFixed.Old },
                 { SplitName.RocketSplit,          () => RocketLaunching.New && !RocketLaunching.Old },
+                { SplitName.RocketDoorInteractSplit,     () => IsAnimationPlaying.New && !IsAnimationPlaying.Old && posY.Current >= 20f && (BiomeString.New == "safeShallows" || BiomeString.New == "kelpForest") && KnownTech.Contains(TechType.HatchingEnzymes) && KnownTech.Contains(TechType.RocketStage3) && KnownTech.Contains(TechType.CyclopsShieldModule) && (gameVersion != GameVersion.Sept2018 || PlayerInventory.GetCount(TechType.Flare) >= 2) },
                 { SplitName.RocketUnlockSplit,    () => KnownTech.Contains(TechType.RocketBase) && !KnownTechOld.Contains(TechType.RocketBase) },
                 { SplitName.RepairSecondarySystemsSplit,     () => string.Equals(BiomeString.New, "Lifepod", StringComparison.OrdinalIgnoreCase) && ( string.Equals(ActiveToolName.New, "welder", StringComparison.OrdinalIgnoreCase) || string.Equals(ActiveToolName.Old, "welder", StringComparison.OrdinalIgnoreCase)) && DamageEffectsShowing.Old && !DamageEffectsShowing.New },
                 { SplitName.RepairRadioSplit,     () => string.Equals(BiomeString.New, "Lifepod", StringComparison.OrdinalIgnoreCase) && (string.Equals(ActiveToolName.New, "welder", StringComparison.OrdinalIgnoreCase) || string.Equals(ActiveToolName.Old, "welder", StringComparison.OrdinalIgnoreCase)) && RepairProgress.Old >= 0.9f && RepairProgress.New == 0f && !(DamageEffectsShowing.Old && !DamageEffectsShowing.New) },
@@ -283,7 +284,6 @@ namespace LiveSplit.Subnautica
                 { SplitName.SparseDeathSplit,     () => Health.New <= 0 && Health.Old > 0 && new[] { "sparseReef", "seaTreaderPath", "seaTreaderPath_wreck" }.Contains(BiomeString.New) },
                 { SplitName.ThrowFlareSplit,      () => IsFlareThrowDrop() },
                 { SplitName.UpperTabletSplit,     () => PlayerInventory.GetCount(TechType.PrecursorKey_Purple) > PlayerInventoryOld.GetCount(TechType.PrecursorKey_Purple) && IsWithinBounds(upperTabletBounds) },
-
             };
         }
 
