@@ -83,7 +83,9 @@ namespace LiveSplit.Subnautica
         private Pointer<IntPtr> goalsPtr;
         private Pointer<IntPtr> playerPtr;
         private Pointer<IntPtr> heldToolPtr;
+        private Pointer<IntPtr> handPromptCachePtr;
         private MonoNestedPointerFactory pointerFactory;
+        private int off_handPromptCacheOutput;
 
         public Pointer<double> ModElapsedSeconds { get; private set; }
         public Pointer<bool> ModTimerArmed { get; private set; }
@@ -114,6 +116,8 @@ namespace LiveSplit.Subnautica
 
         public StringPointer BiomeString;
         public StringPointer ActiveToolName;
+        private StringPointer handPromptText;
+        public HandPromptWatcher HandPrompt { get; } = new HandPromptWatcher();
 
         public Dictionary<TechType, int> PlayerInventory = new Dictionary<TechType, int>();
         public Dictionary<TechType, int> PlayerInventoryOld = new Dictionary<TechType, int>();
@@ -194,6 +198,7 @@ namespace LiveSplit.Subnautica
                 trackedInventoryMain = IntPtr.Zero;
                 ResetInventoryChanges();
                 ResetBuildTracking();
+                HandPrompt.Reset();
             };
 
             this.settings = settings;
@@ -283,7 +288,7 @@ namespace LiveSplit.Subnautica
                 { SplitName.SparseDeathSplit,     () => Health.New <= 0 && Health.Old > 0 && new[] { "sparseReef", "seaTreaderPath", "seaTreaderPath_wreck" }.Contains(BiomeString.New) },
                 { SplitName.ThrowFlareSplit,      () => IsFlareThrowDrop() },
                 { SplitName.UpperTabletSplit,     () => PlayerInventory.GetCount(TechType.PrecursorKey_Purple) > PlayerInventoryOld.GetCount(TechType.PrecursorKey_Purple) && IsWithinBounds(upperTabletBounds) },
-
+                { SplitName.RocketDoorInteractSplit,     () => IsAnimationPlaying.New && !IsAnimationPlaying.Old && IsHandPrompt("EnterRocket", "ExitRocket") }
             };
         }
 
@@ -526,6 +531,16 @@ namespace LiveSplit.Subnautica
             #region Repair Progress
             RepairProgress = ptrFactory.Make<float>("HandReticle", "main", "cachedProgress");
             #endregion Repair Progress
+            #region Hand Prompt
+            string handPromptField = gameVersion == GameVersion.Sept2018 || gameVersion == GameVersion.Dec2021
+                ? "interactText1"
+                : "textHand";
+            handPromptText = ptrFactory.MakeString("HandReticle", "main", handPromptField, 0x14);
+            handPromptCachePtr = ptrFactory.Make<IntPtr>("HandReticle", "main", "textCache");
+            off_handPromptCacheOutput = gameVersion == GameVersion.Sept2018 || gameVersion == GameVersion.Dec2021
+                ? mono.GetFieldOffset("TextCacheData", "outputText1")
+                : 0;
+            #endregion Hand Prompt
             #region Game Mode
             GameMode = ptrFactory.Make<int>("GameModeUtils", "currentGameMode");
             #endregion Game Mode
@@ -695,6 +710,10 @@ namespace LiveSplit.Subnautica
 
         private void UpdateMemoryWatchers()
         {
+            HandPrompt.Update(string.IsNullOrEmpty(handPromptText.New)
+                ? string.Empty
+                : ReadHandPromptKey(handPromptText.New));
+
             if (settings.CreativeStart)
             {
                 walkDir.Update(game.Process);
@@ -755,6 +774,127 @@ namespace LiveSplit.Subnautica
                 UpdateEncyclopedia();
         }
         private void UpdatePosition() { posX.Update(game.Process); posY.Update(game.Process); posZ.Update(game.Process); }
+
+        public bool IsHandPrompt(params string[] promptKeys)
+        {
+            return promptKeys.Any(key =>
+                string.Equals(HandPrompt.New, key, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(HandPrompt.Old, key, StringComparison.OrdinalIgnoreCase));
+        }
+
+        private string ReadHandPromptKey(string displayedPrompt)
+        {
+            IntPtr dictionary = handPromptCachePtr.New;
+            if (dictionary == IntPtr.Zero || off_handPromptCacheOutput == 0)
+                return string.Empty;
+
+            int stringHeader = game.PointerSize * 2 + 0x4;
+            int pointerSize = game.PointerSize;
+
+            if (!useLegacyDict)
+            {
+                IntPtr entries = game.Read<IntPtr>(dictionary + dict_off_entries);
+                if (entries == IntPtr.Zero)
+                    return string.Empty;
+
+                int length = game.Read<int>(entries + arr_off_len);
+                if (length <= 0 || length > 4096)
+                    return string.Empty;
+
+                IntPtr entriesBase = entries + arr_data_base;
+                const int stride = 24;
+
+                for (int i = 0; i < length; i++)
+                {
+                    IntPtr entry = entriesBase + i * stride;
+                    if (game.Read<int>(entry) < 0)
+                        continue;
+
+                    IntPtr key = game.Read<IntPtr>(entry + 0x08);
+                    IntPtr value = game.Read<IntPtr>(entry + 0x10);
+                    if (off_handPromptCacheOutput != 0)
+                    {
+                        if (key != IntPtr.Zero && PromptOutputMatches(value, displayedPrompt, stringHeader))
+                            return game.ReadString(key + stringHeader, EStringType.UTF16Sized);
+                    }
+                    else
+                    {
+                        string promptKey = ReadModernPromptDictionary(value, displayedPrompt, stringHeader);
+                        if (!string.IsNullOrEmpty(promptKey))
+                            return promptKey;
+                    }
+                }
+
+                return string.Empty;
+            }
+
+            IntPtr keys = game.Read<IntPtr>(dictionary + legacy_off.off_keySlots);
+            IntPtr values = game.Read<IntPtr>(dictionary + legacy_off.off_valSlots);
+            if (keys == IntPtr.Zero || values == IntPtr.Zero)
+                return string.Empty;
+
+            int lengthLegacy = game.Read<int>(keys + arr_off_len);
+            if (lengthLegacy <= 0 || lengthLegacy > 4096)
+                return string.Empty;
+
+            IntPtr keysBase = keys + arr_data_base;
+            IntPtr valuesBase = values + arr_data_base;
+
+            for (int i = 0; i < lengthLegacy; i++)
+            {
+                IntPtr key = game.Read<IntPtr>(keysBase + i * pointerSize);
+                IntPtr value = game.Read<IntPtr>(valuesBase + i * pointerSize);
+                if (key != IntPtr.Zero && PromptOutputMatches(value, displayedPrompt, stringHeader))
+                    return game.ReadString(key + stringHeader, EStringType.UTF16Sized);
+            }
+
+            return string.Empty;
+        }
+
+        private string ReadModernPromptDictionary(IntPtr dictionary, string displayedPrompt, int stringHeader)
+        {
+            if (dictionary == IntPtr.Zero)
+                return string.Empty;
+
+            IntPtr entries = game.Read<IntPtr>(dictionary + dict_off_entries);
+            if (entries == IntPtr.Zero)
+                return string.Empty;
+
+            int length = game.Read<int>(entries + arr_off_len);
+            if (length <= 0 || length > 4096)
+                return string.Empty;
+
+            IntPtr entriesBase = entries + arr_data_base;
+            const int stride = 24;
+
+            for (int i = 0; i < length; i++)
+            {
+                IntPtr entry = entriesBase + i * stride;
+                if (game.Read<int>(entry) < 0)
+                    continue;
+
+                IntPtr key = game.Read<IntPtr>(entry + 0x08);
+                IntPtr output = game.Read<IntPtr>(entry + 0x10);
+                if (key == IntPtr.Zero || output == IntPtr.Zero)
+                    continue;
+
+                string outputText = game.ReadString(output + stringHeader, EStringType.UTF16Sized);
+                if (string.Equals(outputText, displayedPrompt, StringComparison.Ordinal))
+                    return game.ReadString(key + stringHeader, EStringType.UTF16Sized);
+            }
+
+            return string.Empty;
+        }
+
+        private bool PromptOutputMatches(IntPtr cacheData, string displayedPrompt, int stringHeader)
+        {
+            if (cacheData == IntPtr.Zero)
+                return false;
+
+            IntPtr output = game.Read<IntPtr>(cacheData + off_handPromptCacheOutput);
+            return output != IntPtr.Zero
+                && string.Equals(game.ReadString(output + stringHeader, EStringType.UTF16Sized), displayedPrompt, StringComparison.Ordinal);
+        }
 
         private void UpdateBaseFloodState()
         {
@@ -1544,6 +1684,25 @@ namespace LiveSplit.Subnautica
         private readonly float[] enterClipABounds = { 48f, 55f, -20f, -5f, 106f, 111f };
         private readonly float[] enterClipCBounds = { -144f, -132f, -20f, -5f, 78f, 90f };
         #endregion
+    }
+
+    public class HandPromptWatcher
+    {
+        public string New { get; private set; } = string.Empty;
+        public string Old { get; private set; } = string.Empty;
+        public bool Changed => !string.Equals(New, Old, StringComparison.Ordinal);
+
+        public void Update(string value)
+        {
+            Old = New;
+            New = value ?? string.Empty;
+        }
+
+        public void Reset()
+        {
+            New = string.Empty;
+            Old = string.Empty;
+        }
     }
 
     public class InvChangeInfo
