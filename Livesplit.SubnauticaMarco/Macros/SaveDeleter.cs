@@ -8,7 +8,7 @@ using System.Text.RegularExpressions;
 
 namespace LiveSplit.SubnauticaMarco.Macros
 {
-    // Only the active Subnautica installation's SavedGames/slot#### folders are eligible.
+    // Only the active game's SNAppData/SavedGames/slot#### folders are eligible.
     internal static class SaveDeleter
     {
         private static readonly Regex SlotName = new Regex(@"^slot[0-9]+$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
@@ -19,7 +19,9 @@ namespace LiveSplit.SubnauticaMarco.Macros
             try
             {
                 string executable = process.MainModule.FileName;
-                if (!string.Equals(Path.GetFileName(executable), "Subnautica.exe", StringComparison.OrdinalIgnoreCase))
+                string fileName = Path.GetFileName(executable);
+                if (!string.Equals(fileName, "Subnautica.exe", StringComparison.OrdinalIgnoreCase)
+                    && !string.Equals(fileName, "SubnauticaZero.exe", StringComparison.OrdinalIgnoreCase))
                     return null;
                 string root = Path.Combine(Path.GetDirectoryName(executable), "SNAppData", "SavedGames");
                 return Directory.Exists(root) ? Path.GetFullPath(root) : null;

@@ -39,6 +39,7 @@
     <Compile Include="Macros\SaveDeleter.cs" />
     <Compile Include="Macros\MacroProfile.cs" />
     <Compile Include="Memory\SubnauticaMemory.cs" />
+    <Compile Include="Memory\GameIdentity.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
     <Compile Include="Settings.cs" />
     <Compile Include="..\Livesplit.SubnauticaTracker\Memory\MonoRuntime.cs">

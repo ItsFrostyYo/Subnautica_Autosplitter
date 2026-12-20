@@ -1,7 +1,6 @@
 using LiveSplit.SubnauticaMarco.Configuration;
 using LiveSplit.SubnauticaMarco.Input;
 using LiveSplit.SubnauticaMarco.Memory;
-using LiveSplit.SubnauticaTracker.Versions;
 using System;
 using System.Diagnostics;
 using System.IO;
@@ -61,17 +60,18 @@ namespace LiveSplit.SubnauticaMarco.Macros
 
                 GameMemoryState state = memory.GetResetState();
                 string version = memory.VersionName;
+                string game = memory.GameName;
                 switch (state)
                 {
                     case GameMemoryState.NoProcess: return "No Process";
-                    case GameMemoryState.Initializing: return FormatVersion(version, "Initializing");
-                    case GameMemoryState.MainMenu: return FormatVersion(version, "Main Menu");
-                    case GameMemoryState.InGame: return FormatVersion(version, "Ready");
-                    case GameMemoryState.Loading: return FormatVersion(version, "Loading");
-                    case GameMemoryState.SkipCutscene: return FormatVersion(version, "Intro / Cinematic");
-                    case GameMemoryState.InGamePauseMenuOpen: return FormatVersion(version, "Pause Menu Open");
-                    case GameMemoryState.InGameCraftingMenuOpen: return FormatVersion(version, "Crafting Menu Open");
-                    default: return FormatVersion(version, "Waiting");
+                    case GameMemoryState.Initializing: return FormatVersion(game, version, "Initializing");
+                    case GameMemoryState.MainMenu: return FormatVersion(game, version, "Main Menu");
+                    case GameMemoryState.InGame: return FormatVersion(game, version, "Ready");
+                    case GameMemoryState.Loading: return FormatVersion(game, version, "Loading");
+                    case GameMemoryState.SkipCutscene: return FormatVersion(game, version, "Intro / Cinematic");
+                    case GameMemoryState.InGamePauseMenuOpen: return FormatVersion(game, version, "Pause Menu Open");
+                    case GameMemoryState.InGameCraftingMenuOpen: return FormatVersion(game, version, "Crafting Menu Open");
+                    default: return FormatVersion(game, version, "Waiting");
                 }
             }
         }
@@ -127,10 +127,15 @@ namespace LiveSplit.SubnauticaMarco.Macros
                 cancellation = new CancellationTokenSource();
             }
 
-            Log("Macro triggered. ExplosionReset=" + configuration.ExplosionReset
+            bool belowZero = memory.IsBelowZero;
+            Log("Macro triggered. Game=" + (belowZero ? "Below Zero" : "Subnautica")
+                + ", ExplosionReset=" + configuration.ExplosionReset
                 + ", SpawnReset=" + configuration.SpawnReset
                 + ", GameMode=" + configuration.GameMode + ".");
-            Task operation = configuration.ExplosionReset || configuration.SpawnReset
+            if (belowZero && (configuration.ExplosionReset || configuration.SpawnReset))
+                Log("Explosion and spawn reset conditions are Subnautica-only and were ignored for Below Zero.");
+
+            Task operation = !belowZero && (configuration.ExplosionReset || configuration.SpawnReset)
                 ? RunRepeatedResetAsync(configuration, cancellation.Token)
                 : RunSingleResetAsync(configuration.GameMode, cancellation.Token);
             activeTask = CompleteOperationAsync(operation);
@@ -185,16 +190,17 @@ namespace LiveSplit.SubnauticaMarco.Macros
             bool logRoutine = true)
         {
             Process process;
-            SubnauticaVersion version;
-            if (!memory.TryGetProcess(out process, out version))
-                throw new InvalidOperationException("Subnautica is not running or its version is not initialized.");
+            GameIdentity game;
+            if (!memory.TryGetProcess(out process, out game))
+                throw new InvalidOperationException("A supported Subnautica game is not running or its version is not initialized.");
 
             using (process)
             {
-                var profile = MacroProfile.Create(version, mode);
+                var profile = MacroProfile.Create(game, mode);
                 GameMemoryState state = memory.GetState();
                 if (logRoutine)
-                    Log("Reset started. Version=" + version + ", Mode=" + mode + ", State=" + state + ".");
+                    Log("Reset started. Game=" + game.GameName + ", Version=" + game.VersionName
+                        + ", Mode=" + mode + ", State=" + state + ".");
 
                 if (state == GameMemoryState.Loading || state == GameMemoryState.SkipCutscene)
                 {
@@ -235,7 +241,8 @@ namespace LiveSplit.SubnauticaMarco.Macros
                         : profile.ConfirmQuit;
                     await NativeInput.ClickAsync(process, confirmation, 20, token).ConfigureAwait(false);
 
-                    if (!await WaitForQuitAcceptedAsync(1000, token).ConfigureAwait(false))
+                    int quitTimeout = game.Build == SupportedBuild.BelowZero2019 ? 5000 : 1000;
+                    if (!await WaitForQuitAcceptedAsync(quitTimeout, token).ConfigureAwait(false))
                         throw new InvalidOperationException("The selected quit confirmation was not accepted by the game.");
 
                 }
@@ -359,15 +366,14 @@ namespace LiveSplit.SubnauticaMarco.Macros
                 }
 
                 Process process;
-                SubnauticaVersion version;
-                if (!memory.TryGetProcess(out process, out version))
+                GameIdentity game;
+                if (!memory.TryGetProcess(out process, out game))
                     throw new InvalidOperationException("The Subnautica process closed during the repeated reset.");
 
                 using (process)
                 {
                     SetActivity("Conditions Failed - Resetting");
-                    int hold = version == SubnauticaVersion.Build2018
-                        || version == SubnauticaVersion.Build2021 ? 1050 : 1550;
+                    int hold = game.IsLegacy ? 1050 : 1550;
                     await NativeInput.HoldEscapeAsync(process, hold, token).ConfigureAwait(false);
                 }
 
@@ -572,8 +578,8 @@ namespace LiveSplit.SubnauticaMarco.Macros
         private IntPtr GetGameWindow()
         {
             Process process;
-            SubnauticaVersion version;
-            if (!memory.TryGetProcess(out process, out version))
+            GameIdentity game;
+            if (!memory.TryGetProcess(out process, out game))
                 return IntPtr.Zero;
 
             using (process)
@@ -640,17 +646,17 @@ namespace LiveSplit.SubnauticaMarco.Macros
                         }
                     }
                     Process process;
-                    SubnauticaVersion version;
-                    if (!memory.TryGetProcess(out process, out version))
+                    GameIdentity game;
+                    if (!memory.TryGetProcess(out process, out game))
                     {
-                        ReportSaveMonitorIssue("Subnautica process not available.");
+                        ReportSaveMonitorIssue("Supported game process not available.");
                         return;
                     }
                     string root;
                     using (process) root = SaveDeleter.GetSaveRoot(process);
                     if (root == null)
                     {
-                        ReportSaveMonitorIssue("SavedGames folder not found for running Subnautica.exe.");
+                        ReportSaveMonitorIssue("SavedGames folder not found for the running game.");
                         return;
                     }
                     ReportSaveMonitorIssue(null);
@@ -706,9 +712,13 @@ namespace LiveSplit.SubnauticaMarco.Macros
             }
         }
 
-        private static string FormatVersion(string version, string status)
+        private static string FormatVersion(string game, string version, string status)
         {
-            return string.IsNullOrEmpty(version) ? status : "Subnautica " + version + " - " + status;
+            if (string.IsNullOrEmpty(game))
+                return status;
+            return string.IsNullOrEmpty(version)
+                ? game + " - " + status
+                : game + " " + version + " - " + status;
         }
 
         private static string FormatMode(ResetGameMode mode)

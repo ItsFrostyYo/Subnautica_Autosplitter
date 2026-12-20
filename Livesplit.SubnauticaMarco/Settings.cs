@@ -186,12 +186,12 @@ namespace LiveSplit.SubnauticaMarco
 
             toolTip.SetToolTip(enabledCheckBox, "Enable the global reset hotkey while LiveSplit is running.");
             toolTip.SetToolTip(hotkeyTextBox, "Select this box, then press the keyboard hotkey used to run or cancel the reset macro. Press Escape to clear it.");
-            toolTip.SetToolTip(gameModeComboBox, "Choose the game mode that the reset macro starts. BetterRNG presets use the mod's 2018/2021 menu flow.");
-            toolTip.SetToolTip(explosionCheckBox, "Repeatedly reset until the memory-read Aurora explosion time is inside the selected range. Press the hotkey again to cancel.");
+            toolTip.SetToolTip(gameModeComboBox, "Choose the game mode that the reset macro starts. Subnautica mod presets use their matching vanilla mode when Below Zero is running.");
+            toolTip.SetToolTip(explosionCheckBox, "Subnautica only. Repeatedly reset until the memory-read Aurora explosion time is inside the selected range. Ignored when Below Zero is running.");
             toolTip.SetToolTip(explosionPresetComboBox, "Choose the acceptable Aurora explosion time range.");
             toolTip.SetToolTip(customMinimumTextBox, "Custom minimum explosion time in minutes:seconds.");
             toolTip.SetToolTip(customMaximumTextBox, "Custom maximum explosion time in minutes:seconds.");
-            toolTip.SetToolTip(spawnCheckBox, "Repeatedly reset until EscapePod.anchorPosition is inside the configured X/Z rectangle. Press the hotkey again to cancel.");
+            toolTip.SetToolTip(spawnCheckBox, "Subnautica only. Repeatedly reset until EscapePod.anchorPosition is inside the configured X/Z rectangle. Ignored when Below Zero is running.");
             toolTip.SetToolTip(spawnMinimumXTextBox, "First X boundary of the accepted lifepod spawn rectangle.");
             toolTip.SetToolTip(spawnMinimumZTextBox, "First Z boundary of the accepted lifepod spawn rectangle.");
             toolTip.SetToolTip(spawnMaximumXTextBox, "Second X boundary of the accepted lifepod spawn rectangle.");

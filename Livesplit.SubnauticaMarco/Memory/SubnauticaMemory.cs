@@ -25,7 +25,7 @@ namespace LiveSplit.SubnauticaMarco.Memory
         private DateTime nextInitializeUtc;
         private ProcessMemory memory;
         private MonoRuntime runtime;
-        private GameVersionInfo version;
+        private GameIdentity game;
 
         private ManagedStaticField mainMenu;
         private ManagedStaticField playerMain;
@@ -63,7 +63,25 @@ namespace LiveSplit.SubnauticaMarco.Memory
             get
             {
                 lock (sync)
-                    return version == null ? string.Empty : version.DisplayName;
+                    return game == null ? string.Empty : game.VersionName;
+            }
+        }
+
+        public string GameName
+        {
+            get
+            {
+                lock (sync)
+                    return game == null ? string.Empty : game.GameName;
+            }
+        }
+
+        public bool IsBelowZero
+        {
+            get
+            {
+                lock (sync)
+                    return game != null && game.IsBelowZero;
             }
         }
 
@@ -139,19 +157,19 @@ namespace LiveSplit.SubnauticaMarco.Memory
                 return TryReadLiveStaticObject(playerMain, out player);
         }
 
-        public bool TryGetProcess(out Process process, out SubnauticaVersion detectedVersion)
+        public bool TryGetProcess(out Process process, out GameIdentity detectedGame)
         {
             lock (sync)
             {
                 process = null;
-                detectedVersion = SubnauticaVersion.Unknown;
-                if (memory == null || !memory.IsAlive || version == null)
+                detectedGame = null;
+                if (memory == null || !memory.IsAlive || game == null)
                     return false;
 
                 try
                 {
                     process = Process.GetProcessById(memory.Process.Id);
-                    detectedVersion = version.Version;
+                    detectedGame = game;
                     return true;
                 }
                 catch
@@ -350,17 +368,23 @@ namespace LiveSplit.SubnauticaMarco.Memory
 
         private void Attach()
         {
-            Process[] processes = Process.GetProcessesByName("Subnautica");
-            if (processes.Length == 0)
+            Process[] subnauticaProcesses = Process.GetProcessesByName("Subnautica");
+            Process[] belowZeroProcesses = Process.GetProcessesByName("SubnauticaZero");
+            if (subnauticaProcesses.Length + belowZeroProcesses.Length != 1)
+            {
+                DisposeProcesses(subnauticaProcesses);
+                DisposeProcesses(belowZeroProcesses);
                 return;
+            }
 
-            Process selected = processes[0];
-            for (int i = 1; i < processes.Length; i++)
-                processes[i].Dispose();
+            bool isBelowZero = belowZeroProcesses.Length == 1;
+            Process selected = isBelowZero ? belowZeroProcesses[0] : subnauticaProcesses[0];
 
             try
             {
-                version = GameVersionDetector.Detect(selected);
+                game = isBelowZero
+                    ? GameIdentity.DetectBelowZero(selected)
+                    : GameIdentity.FromSubnautica(GameVersionDetector.Detect(selected));
                 memory = new ProcessMemory(selected);
                 nextInitializeUtc = DateTime.MinValue;
             }
@@ -368,8 +392,14 @@ namespace LiveSplit.SubnauticaMarco.Memory
             {
                 selected.Dispose();
                 memory = null;
-                version = null;
+                game = null;
             }
+        }
+
+        private static void DisposeProcesses(Process[] processes)
+        {
+            foreach (Process process in processes)
+                process.Dispose();
         }
 
         private void InitializeRuntime()
@@ -395,13 +425,13 @@ namespace LiveSplit.SubnauticaMarco.Memory
 
             ResolveInstanceIfMissing("uGUI_MainMenu", new[] { "subMenu", "_subMenu", "m_subMenu" }, ref mainMenuSubMenu);
             ResolveInstanceIfMissing("uGUI_MainMenu", new[] { "primaryOptions", "_primaryOptions", "m_primaryOptions" }, ref mainMenuPrimaryOptions);
-            ResolveInstanceIfMissing("GamepadInputModule", new[] { "currentGrid", "_currentGrid", "m_currentGrid" }, ref inputModuleGrid);
+            ResolveInstanceIfMissing("GamepadInputModule", new[] { "currentGrid", "_currentGrid", "m_currentGrid", "currentNavigableGrid" }, ref inputModuleGrid);
             ResolveInstanceIfMissing("uGUI", new[] { "loading", "_loading", "m_loading" }, ref uGuiLoading);
             ResolveInstanceIfMissing("uGUI", new[] { "intro", "_intro", "m_intro" }, ref uGuiIntro);
             ResolveInstanceIfMissing("uGUI", new[] { "craftingMenu", "_craftingMenu", "m_craftingMenu" }, ref uGuiCraftingMenu);
             ResolveInstanceIfMissing("uGUI_SceneLoading", new[] { "isLoading", "_isLoading", "m_isLoading" }, ref sceneLoadingFlag);
-            ResolveInstanceIfMissing("uGUI_SceneIntro", new[] { "coroutine", "_coroutine", "m_coroutine" }, ref sceneIntroCoroutine);
-            ResolveInstanceIfMissing("uGUI_SceneIntro", new[] { "mainText", "_mainText", "m_mainText" }, ref sceneIntroMainText);
+            ResolveInstanceFromClassesIfMissing(new[] { "uGUI_SceneIntro", "uGUI_ExpansionIntro" }, new[] { "coroutine", "_coroutine", "m_coroutine" }, ref sceneIntroCoroutine);
+            ResolveInstanceFromClassesIfMissing(new[] { "uGUI_SceneIntro", "uGUI_ExpansionIntro" }, new[] { "mainText", "_mainText", "m_mainText" }, ref sceneIntroMainText);
             ResolveInstanceIfMissing("uGUI_TextFade", new[] { "sequence", "_sequence", "m_sequence" }, ref textFadeSequence);
             ResolveInstanceIfMissing("Sequence", new[] { "_t", "t", "m_t" }, ref sequenceProgress);
             ResolveInstanceIfMissing("Sequence", new[] { "_target", "target", "m_target" }, ref sequenceTarget);
@@ -698,13 +728,29 @@ namespace LiveSplit.SubnauticaMarco.Memory
             }
         }
 
+        private void ResolveInstanceFromClassesIfMissing(
+            string[] classNames,
+            string[] names,
+            ref ManagedField field)
+        {
+            if (field != null)
+                return;
+
+            foreach (string className in classNames)
+            {
+                ResolveInstanceIfMissing(className, names, ref field);
+                if (field != null)
+                    return;
+            }
+        }
+
         private void Detach()
         {
             if (memory != null)
                 memory.Dispose();
             memory = null;
             runtime = null;
-            version = null;
+            game = null;
             mainMenu = null;
             playerMain = null;
             uGuiMain = null;

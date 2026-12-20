@@ -1,5 +1,5 @@
 using LiveSplit.SubnauticaMarco.Configuration;
-using LiveSplit.SubnauticaTracker.Versions;
+using LiveSplit.SubnauticaMarco.Memory;
 using System.Drawing;
 
 namespace LiveSplit.SubnauticaMarco.Macros
@@ -14,10 +14,13 @@ namespace LiveSplit.SubnauticaMarco.Macros
         public Point GameMode { get; private set; }
         public bool HasNewGame { get; private set; }
 
-        public static MacroProfile Create(SubnauticaVersion version, ResetGameMode requestedMode)
+        public static MacroProfile Create(GameIdentity game, ResetGameMode requestedMode)
         {
-            bool modern = version == SubnauticaVersion.Build2023
-                || version == SubnauticaVersion.Build2025;
+            if (game.IsBelowZero)
+                return CreateBelowZero(game, requestedMode);
+
+            bool modern = game.Build == SupportedBuild.Subnautica2023
+                || game.Build == SupportedBuild.Subnautica2025;
             ResetGameMode mode = ResolveMode(requestedMode, modern);
 
             MacroProfile profile;
@@ -78,6 +81,27 @@ namespace LiveSplit.SubnauticaMarco.Macros
             return profile;
         }
 
+        private static MacroProfile CreateBelowZero(GameIdentity game, ResetGameMode requestedMode)
+        {
+            ResetGameMode mode = ResolveBelowZeroMode(requestedMode);
+            bool legacy = game.Build == SupportedBuild.BelowZero2019
+                || game.Build == SupportedBuild.BelowZero2021;
+
+            return new MacroProfile
+            {
+                Quit = legacy
+                    ? new Point(961, 689)
+                    : new Point(mode == ResetGameMode.Hardcore ? 1067 : mode == ResetGameMode.Survival ? 1005 : 1021,
+                        mode == ResetGameMode.Hardcore ? 691 : 728),
+                ConfirmQuit = new Point(903, 568),
+                ConfirmQuitAgain = new Point(830, 623),
+                Play = new Point(635, 728),
+                NewGame = new Point(1300, 569),
+                GameMode = GetModernModePoint(mode),
+                HasNewGame = true
+            };
+        }
+
         private static Point GetLegacyModePoint(ResetGameMode mode)
         {
             switch (mode)
@@ -119,6 +143,25 @@ namespace LiveSplit.SubnauticaMarco.Macros
                 case ResetGameMode.BetterRngCreative: return ResetGameMode.Creative;
                 case ResetGameMode.BetterRngSurvival: return ResetGameMode.Survival;
                 default: return mode;
+            }
+        }
+
+        private static ResetGameMode ResolveBelowZeroMode(ResetGameMode mode)
+        {
+            switch (mode)
+            {
+                case ResetGameMode.BetterRngHardcore:
+                case ResetGameMode.FilteredSeedHardcore:
+                    return ResetGameMode.Hardcore;
+                case ResetGameMode.BetterRngCreative:
+                case ResetGameMode.FilteredSeedCreative:
+                    return ResetGameMode.Creative;
+                case ResetGameMode.BetterRngSurvival:
+                case ResetGameMode.FilteredSeedSurvival:
+                case ResetGameMode.EndSegmentPractice:
+                    return ResetGameMode.Survival;
+                default:
+                    return mode;
             }
         }
 
