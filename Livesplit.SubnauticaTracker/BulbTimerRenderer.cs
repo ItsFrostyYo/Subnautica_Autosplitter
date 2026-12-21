@@ -25,6 +25,10 @@ namespace LiveSplit.SubnauticaTracker
 
             switch (bulbTimer.State)
             {
+                case BulbTimerState.NotSupported:
+                    time = null;
+                    StatusText = "Not Supported";
+                    break;
                 case BulbTimerState.Running:
                     time = bulbTimer.Elapsed;
                     StatusText = null;

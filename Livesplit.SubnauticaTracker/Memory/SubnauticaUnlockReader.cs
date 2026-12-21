@@ -1,4 +1,5 @@
 using LiveSplit.SubnauticaTracker.Catalogs;
+using LiveSplit.SubnauticaTracker.Catalogs.BelowZero;
 using LiveSplit.SubnauticaTracker.Diagnostics;
 using LiveSplit.SubnauticaTracker.Versions;
 using System;
@@ -54,7 +55,7 @@ namespace LiveSplit.SubnauticaTracker.Memory
         private readonly ProcessMemory memory;
         private readonly MonoRuntime runtime;
         private readonly ManagedCollections collections;
-        private readonly SubnauticaVersion version;
+        private readonly TrackerGameVersion version;
         private readonly object missingItemsSync = new object();
 
         private ManagedStaticField knownTechField;
@@ -105,7 +106,7 @@ namespace LiveSplit.SubnauticaTracker.Memory
         private HashSet<string> lastCompletedGoals;
         private string lastSaveSlot;
 
-        public SubnauticaUnlockReader(ProcessMemory memory, SubnauticaVersion version)
+        public SubnauticaUnlockReader(ProcessMemory memory, TrackerGameVersion version)
         {
             this.memory = memory;
             this.version = version;
@@ -140,13 +141,17 @@ namespace LiveSplit.SubnauticaTracker.Memory
                 missing.Add("SaveLoadManager.main");
             if (!runtime.TryResolveStaticField("StoryGoalManager", MainFieldNames, out storyGoalManagerMainField))
                 missing.Add("StoryGoalManager.main");
-            if (!runtime.TryResolveStaticField("CrashedShipExploder", MainFieldNames, out crashedShipExploderMainField))
+            if (version.SupportsExplosionTime
+                && !runtime.TryResolveStaticField("CrashedShipExploder", MainFieldNames, out crashedShipExploderMainField))
                 missing.Add("CrashedShipExploder.main");
-            if (!runtime.TryResolveStaticField("BiomeGoalTracker", MainFieldNames, out biomeGoalTrackerMainField))
+            if (version.SupportsBulbTimer
+                && !runtime.TryResolveStaticField("BiomeGoalTracker", MainFieldNames, out biomeGoalTrackerMainField))
                 missing.Add("BiomeGoalTracker.main");
-            if (!runtime.TryResolveStaticField("DayNightCycle", MainFieldNames, out dayNightCycleMainField))
+            if (version.SupportsBulbTimer
+                && !runtime.TryResolveStaticField("DayNightCycle", MainFieldNames, out dayNightCycleMainField))
                 missing.Add("DayNightCycle.main");
-            if (!runtime.TryResolveStaticField("StoryGoalScheduler", MainFieldNames, out storyGoalSchedulerMainField))
+            if (version.SupportsBulbTimer
+                && !runtime.TryResolveStaticField("StoryGoalScheduler", MainFieldNames, out storyGoalSchedulerMainField))
                 missing.Add("StoryGoalScheduler.main");
 
             // Game mode is optional so a future game update cannot prevent the
@@ -163,91 +168,98 @@ namespace LiveSplit.SubnauticaTracker.Memory
             {
                 if (!runtime.TryFindFieldAny(playerClass, new[] { "liveMixin" }, out playerLiveMixinField))
                     missing.Add("Player.liveMixin");
-                if (!runtime.TryFindFieldAny(playerClass, new[] { "biomeString" }, out playerBiomeStringField))
+                if (version.SupportsBulbTimer
+                    && !runtime.TryFindFieldAny(playerClass, new[] { "biomeString" }, out playerBiomeStringField))
                     missing.Add("Player.biomeString");
             }
 
-            IntPtr crashedShipExploderClass = runtime.FindClass("CrashedShipExploder");
-            if (crashedShipExploderClass == IntPtr.Zero)
-                missing.Add("class CrashedShipExploder");
-            else
+            if (version.SupportsExplosionTime)
             {
-                if (!runtime.TryFindFieldAny(
-                    crashedShipExploderClass,
-                    new[] { "timeToStartCountdown" },
-                    out timeToStartCountdownField))
+                IntPtr crashedShipExploderClass = runtime.FindClass("CrashedShipExploder");
+                if (crashedShipExploderClass == IntPtr.Zero)
+                    missing.Add("class CrashedShipExploder");
+                else
                 {
-                    missing.Add("CrashedShipExploder.timeToStartCountdown");
-                }
-                if (!runtime.TryFindFieldAny(
-                    crashedShipExploderClass,
-                    new[] { "timeToStartWarning" },
-                    out timeToStartWarningField))
-                {
-                    missing.Add("CrashedShipExploder.timeToStartWarning");
-                }
-            }
-
-            IntPtr biomeGoalTrackerClass = runtime.FindClass("BiomeGoalTracker");
-            if (biomeGoalTrackerClass == IntPtr.Zero)
-                missing.Add("class BiomeGoalTracker");
-            else
-            {
-                if (!runtime.TryFindFieldAny(biomeGoalTrackerClass, new[] { "goals" }, out biomeGoalTrackerGoalsField))
-                    missing.Add("BiomeGoalTracker.goals");
-                if (!runtime.TryFindFieldAny(biomeGoalTrackerClass, new[] { "lastBiome" }, out biomeGoalTrackerLastBiomeField))
-                    missing.Add("BiomeGoalTracker.lastBiome");
-                if (!runtime.TryFindFieldAny(
-                    biomeGoalTrackerClass,
-                    new[] { "timeLastBiomeChanged" },
-                    out biomeGoalTrackerTimeLastBiomeChangedField))
-                {
-                    missing.Add("BiomeGoalTracker.timeLastBiomeChanged");
+                    if (!runtime.TryFindFieldAny(
+                        crashedShipExploderClass,
+                        new[] { "timeToStartCountdown" },
+                        out timeToStartCountdownField))
+                    {
+                        missing.Add("CrashedShipExploder.timeToStartCountdown");
+                    }
+                    if (!runtime.TryFindFieldAny(
+                        crashedShipExploderClass,
+                        new[] { "timeToStartWarning" },
+                        out timeToStartWarningField))
+                    {
+                        missing.Add("CrashedShipExploder.timeToStartWarning");
+                    }
                 }
             }
 
-            IntPtr biomeGoalClass = runtime.FindClass("BiomeGoal");
-            if (biomeGoalClass == IntPtr.Zero)
-                missing.Add("class BiomeGoal");
-            else
+            if (version.SupportsBulbTimer)
             {
-                if (!runtime.TryFindFieldAny(biomeGoalClass, new[] { "key" }, out biomeGoalKeyField))
-                    missing.Add("BiomeGoal.key");
-                if (!runtime.TryFindFieldAny(biomeGoalClass, new[] { "biome" }, out biomeGoalBiomeField))
-                    missing.Add("BiomeGoal.biome");
-            }
+                IntPtr biomeGoalTrackerClass = runtime.FindClass("BiomeGoalTracker");
+                if (biomeGoalTrackerClass == IntPtr.Zero)
+                    missing.Add("class BiomeGoalTracker");
+                else
+                {
+                    if (!runtime.TryFindFieldAny(biomeGoalTrackerClass, new[] { "goals" }, out biomeGoalTrackerGoalsField))
+                        missing.Add("BiomeGoalTracker.goals");
+                    if (!runtime.TryFindFieldAny(biomeGoalTrackerClass, new[] { "lastBiome" }, out biomeGoalTrackerLastBiomeField))
+                        missing.Add("BiomeGoalTracker.lastBiome");
+                    if (!runtime.TryFindFieldAny(
+                        biomeGoalTrackerClass,
+                        new[] { "timeLastBiomeChanged" },
+                        out biomeGoalTrackerTimeLastBiomeChangedField))
+                    {
+                        missing.Add("BiomeGoalTracker.timeLastBiomeChanged");
+                    }
+                }
 
-            IntPtr dayNightCycleClass = runtime.FindClass("DayNightCycle");
-            if (dayNightCycleClass == IntPtr.Zero)
-                missing.Add("class DayNightCycle");
-            else if (!runtime.TryFindFieldAny(
-                dayNightCycleClass,
-                new[] { "timePassedAsDouble", "timePassed" },
-                out dayNightCycleTimePassedField))
-            {
-                missing.Add("DayNightCycle.timePassedAsDouble");
-            }
+                IntPtr biomeGoalClass = runtime.FindClass("BiomeGoal");
+                if (biomeGoalClass == IntPtr.Zero)
+                    missing.Add("class BiomeGoal");
+                else
+                {
+                    if (!runtime.TryFindFieldAny(biomeGoalClass, new[] { "key" }, out biomeGoalKeyField))
+                        missing.Add("BiomeGoal.key");
+                    if (!runtime.TryFindFieldAny(biomeGoalClass, new[] { "biome" }, out biomeGoalBiomeField))
+                        missing.Add("BiomeGoal.biome");
+                }
 
-            IntPtr storyGoalSchedulerClass = runtime.FindClass("StoryGoalScheduler");
-            if (storyGoalSchedulerClass == IntPtr.Zero)
-                missing.Add("class StoryGoalScheduler");
-            else if (!runtime.TryFindFieldAny(
-                storyGoalSchedulerClass,
-                new[] { "schedule" },
-                out storyGoalSchedulerScheduleField))
-            {
-                missing.Add("StoryGoalScheduler.schedule");
-            }
+                IntPtr dayNightCycleClass = runtime.FindClass("DayNightCycle");
+                if (dayNightCycleClass == IntPtr.Zero)
+                    missing.Add("class DayNightCycle");
+                else if (!runtime.TryFindFieldAny(
+                    dayNightCycleClass,
+                    new[] { "timePassedAsDouble", "timePassed" },
+                    out dayNightCycleTimePassedField))
+                {
+                    missing.Add("DayNightCycle.timePassedAsDouble");
+                }
 
-            IntPtr scheduledGoalClass = runtime.FindClass("ScheduledGoal");
-            if (scheduledGoalClass == IntPtr.Zero)
-                missing.Add("class ScheduledGoal");
-            else
-            {
-                if (!runtime.TryFindFieldAny(scheduledGoalClass, new[] { "timeExecute" }, out scheduledGoalTimeExecuteField))
-                    missing.Add("ScheduledGoal.timeExecute");
-                if (!runtime.TryFindFieldAny(scheduledGoalClass, new[] { "goalKey" }, out scheduledGoalKeyField))
-                    missing.Add("ScheduledGoal.goalKey");
+                IntPtr storyGoalSchedulerClass = runtime.FindClass("StoryGoalScheduler");
+                if (storyGoalSchedulerClass == IntPtr.Zero)
+                    missing.Add("class StoryGoalScheduler");
+                else if (!runtime.TryFindFieldAny(
+                    storyGoalSchedulerClass,
+                    new[] { "schedule" },
+                    out storyGoalSchedulerScheduleField))
+                {
+                    missing.Add("StoryGoalScheduler.schedule");
+                }
+
+                IntPtr scheduledGoalClass = runtime.FindClass("ScheduledGoal");
+                if (scheduledGoalClass == IntPtr.Zero)
+                    missing.Add("class ScheduledGoal");
+                else
+                {
+                    if (!runtime.TryFindFieldAny(scheduledGoalClass, new[] { "timeExecute" }, out scheduledGoalTimeExecuteField))
+                        missing.Add("ScheduledGoal.timeExecute");
+                    if (!runtime.TryFindFieldAny(scheduledGoalClass, new[] { "goalKey" }, out scheduledGoalKeyField))
+                        missing.Add("ScheduledGoal.goalKey");
+                }
             }
 
             IntPtr liveMixinClass = runtime.FindClass("LiveMixin");
@@ -457,7 +469,10 @@ namespace LiveSplit.SubnauticaTracker.Memory
             HashSet<string> currentDatabanks = new HashSet<string>(
                 currentEntries
                 .Select(entry => entry.StringKey)
-                .Where(key => key != null),
+                .Where(key => key != null)
+                .Select(key => version.IsBelowZero
+                    ? BelowZeroCatalog.NormalizeDatabankKey(key)
+                    : key),
                 StringComparer.OrdinalIgnoreCase);
             HashSet<int> currentAchievements = new HashSet<int>(achievementRules
                 .Where(rule => completedGoals.Contains(rule.Key))
@@ -592,6 +607,7 @@ namespace LiveSplit.SubnauticaTracker.Memory
             double timeLastBiomeChanged;
             if (!IsInitialized
                 || !memory.IsAlive
+                || !version.SupportsBulbTimer
                 || !playerMainField.TryReadPointer(out player)
                 || player == IntPtr.Zero
                 || !biomeGoalTrackerMainField.TryReadPointer(out tracker)
@@ -650,6 +666,7 @@ namespace LiveSplit.SubnauticaTracker.Memory
 
             if (!IsInitialized
                 || !memory.IsAlive
+                || !version.SupportsBulbTimer
                 || biomeGoalTrackerMainField == null
                 || dayNightCycleMainField == null)
             {
@@ -777,6 +794,7 @@ namespace LiveSplit.SubnauticaTracker.Memory
             explosionTime = TimeSpan.Zero;
             if (!IsInitialized
                 || !memory.IsAlive
+                || !version.SupportsExplosionTime
                 || crashedShipExploderMainField == null
                 || timeToStartCountdownField == null
                 || timeToStartWarningField == null)
@@ -826,18 +844,18 @@ namespace LiveSplit.SubnauticaTracker.Memory
 
                 string[] blueprints = blueprintUnlockables
                     .Except(lastBlueprints)
-                    .OrderBy(ProgressNameCatalog.GetBlueprintName, StringComparer.OrdinalIgnoreCase)
-                    .Select(ProgressNameCatalog.FormatBlueprint)
+                    .OrderBy(id => ProgressNameCatalog.GetBlueprintName(id, version), StringComparer.OrdinalIgnoreCase)
+                    .Select(id => ProgressNameCatalog.FormatBlueprint(id, version))
                     .ToArray();
                 string[] databanks = databankUnlockables
                     .Except(lastDatabanks, StringComparer.OrdinalIgnoreCase)
-                    .OrderBy(ProgressNameCatalog.GetDatabankName, StringComparer.OrdinalIgnoreCase)
-                    .Select(ProgressNameCatalog.FormatDatabank)
+                    .OrderBy(key => ProgressNameCatalog.GetDatabankName(key, version), StringComparer.OrdinalIgnoreCase)
+                    .Select(key => ProgressNameCatalog.FormatDatabank(key, version))
                     .ToArray();
                 string[] achievements = achievementUnlockables
                     .Except(lastAchievements)
-                    .OrderBy(ProgressNameCatalog.GetAchievementName, StringComparer.OrdinalIgnoreCase)
-                    .Select(id => ProgressNameCatalog.GetAchievementName(id)
+                    .OrderBy(id => ProgressNameCatalog.GetAchievementName(id, version), StringComparer.OrdinalIgnoreCase)
+                    .Select(id => ProgressNameCatalog.GetAchievementName(id, version)
                         + " - "
                         + string.Join(", ", achievementRules
                             .Where(rule => rule.Value.Contains(id))
@@ -845,7 +863,7 @@ namespace LiveSplit.SubnauticaTracker.Memory
                             .OrderBy(goal => goal, StringComparer.OrdinalIgnoreCase)))
                     .ToArray();
 
-                missing = new MissingItems(lastSaveSlot, blueprints, databanks, achievements);
+                missing = new MissingItems(version.GameName, lastSaveSlot, blueprints, databanks, achievements);
                 return true;
             }
         }
@@ -887,7 +905,12 @@ namespace LiveSplit.SubnauticaTracker.Memory
             out HashSet<int> unlockables)
         {
             rules = new Dictionary<string, HashSet<int>>(StringComparer.OrdinalIgnoreCase);
-            unlockables = new HashSet<int>();
+            HashSet<int> supportedAchievements = version.IsBelowZero
+                ? BelowZeroCatalog.CreateAchievements()
+                : null;
+            unlockables = supportedAchievements == null
+                ? new HashSet<int>()
+                : new HashSet<int>(supportedAchievements);
 
             IList<IntPtr> unlockObjects;
             if (!TryGetOnGoalUnlocks(out unlockObjects))
@@ -916,12 +939,15 @@ namespace LiveSplit.SubnauticaTracker.Memory
                     continue;
 
                 HashSet<int> goalAchievements = new HashSet<int>(
-                    achievements.Where(id => id > 0 && id < 1000));
+                    achievements.Where(id => id > 0
+                        && id < 1000
+                        && (supportedAchievements == null || supportedAchievements.Contains(id))));
                 if (goalAchievements.Count == 0)
                     continue;
 
                 rules[goal] = goalAchievements;
-                unlockables.UnionWith(goalAchievements);
+                if (supportedAchievements == null)
+                    unlockables.UnionWith(goalAchievements);
             }
 
             return rules.Count > 0 && unlockables.Count > 0;

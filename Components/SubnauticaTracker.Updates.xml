@@ -1,5 +1,13 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <updates>
+  <update version="3.0.0.0">
+    <files>
+      <file path="Components/LiveSplit.SubnauticaTracker.dll" status="changed" />
+    </files>
+    <changelog>
+      <change>Add Support for Subnautica: Below Zero 100% Tracking and Damage Tracking</change>
+    </changelog>
+  </update>
   <update version="2.0.0.0">
     <files>
       <file path="Components/LiveSplit.SubnauticaTracker.dll" status="changed" />

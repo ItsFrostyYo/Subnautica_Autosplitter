@@ -1,4 +1,5 @@
 using LiveSplit.SubnauticaTracker.Versions;
+using LiveSplit.SubnauticaTracker.Catalogs.BelowZero;
 using System;
 using System.Collections.Generic;
 
@@ -58,6 +59,13 @@ namespace LiveSplit.SubnauticaTracker.Catalogs
             // original game generation, but not in post-2022 releases.
             return !IsPost2022(version)
                 || !key.Equals(LegacyHatchingEnzymes, StringComparison.OrdinalIgnoreCase);
+        }
+
+        public static bool IsTracked(string key, TrackerGameVersion version)
+        {
+            return version.IsBelowZero
+                ? BelowZeroCatalog.IsTrackedDatabank(key, version.BelowZeroVersion)
+                : IsTracked(key, version.SubnauticaVersion);
         }
 
         private static bool IsPost2022(SubnauticaVersion version)

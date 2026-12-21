@@ -1,4 +1,6 @@
 using LiveSplit.Subnautica;
+using LiveSplit.SubnauticaTracker.Catalogs.BelowZero;
+using LiveSplit.SubnauticaTracker.Versions;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -561,9 +563,38 @@ namespace LiveSplit.SubnauticaTracker.Catalogs
             return AchievementNames.TryGetValue(id, out name) ? name : "Achievement " + id;
         }
 
+        public static string GetBlueprintName(int id, TrackerGameVersion version)
+        {
+            return version.IsBelowZero
+                ? BelowZeroProgressNames.GetBlueprintName(id)
+                : GetBlueprintName(id);
+        }
+
+        public static string GetDatabankName(string key, TrackerGameVersion version)
+        {
+            return version.IsBelowZero
+                ? BelowZeroProgressNames.GetDatabankName(key)
+                : GetDatabankName(key);
+        }
+
+        public static string GetAchievementName(int id, TrackerGameVersion version)
+        {
+            return version.IsBelowZero
+                ? BelowZeroProgressNames.GetAchievementName(id)
+                : GetAchievementName(id);
+        }
+
         public static string FormatBlueprint(int id)
         {
             return GetBlueprintName(id) + " - " + GetTechTypeName(id) + " - " + id;
+        }
+
+        public static string FormatBlueprint(int id, TrackerGameVersion version)
+        {
+            return version.IsBelowZero
+                ? BelowZeroProgressNames.GetBlueprintName(id) + " - "
+                    + BelowZeroProgressNames.GetTechTypeName(id) + " - " + id
+                : FormatBlueprint(id);
         }
 
         public static string FormatDatabank(string key)
@@ -574,6 +605,19 @@ namespace LiveSplit.SubnauticaTracker.Catalogs
             {
                 return displayName + " - " + techType + " - " + (int)techType;
             }
+
+            return displayName + " - " + (key ?? string.Empty);
+        }
+
+        public static string FormatDatabank(string key, TrackerGameVersion version)
+        {
+            if (!version.IsBelowZero)
+                return FormatDatabank(key);
+
+            string displayName = BelowZeroProgressNames.GetDatabankName(key);
+            BelowZeroTechType techType;
+            if (BelowZeroProgressNames.TryGetDatabankTechType(key, out techType))
+                return displayName + " - " + techType + " - " + (int)techType;
 
             return displayName + " - " + (key ?? string.Empty);
         }

@@ -95,20 +95,29 @@ namespace LiveSplit.SubnauticaTracker.Tracking
 
     internal sealed class ExplosionTimeStats
     {
-        public static readonly ExplosionTimeStats Unknown = new ExplosionTimeStats(false, TimeSpan.Zero);
+        public static readonly ExplosionTimeStats Unknown = new ExplosionTimeStats(true, false, TimeSpan.Zero);
+        public static readonly ExplosionTimeStats NotSupported = new ExplosionTimeStats(false, false, TimeSpan.Zero);
 
         public ExplosionTimeStats(bool available, TimeSpan time)
+            : this(true, available, time)
         {
+        }
+
+        private ExplosionTimeStats(bool supported, bool available, TimeSpan time)
+        {
+            Supported = supported;
             Available = available;
             Time = time;
         }
 
+        public bool Supported { get; }
         public bool Available { get; }
         public TimeSpan Time { get; }
     }
 
     internal enum BulbTimerState
     {
+        NotSupported,
         NotInBulb,
         Running,
         Finished,
@@ -119,6 +128,8 @@ namespace LiveSplit.SubnauticaTracker.Tracking
     {
         public static readonly BulbTimerSnapshot NotInBulb =
             new BulbTimerSnapshot(BulbTimerState.NotInBulb, TimeSpan.Zero);
+        public static readonly BulbTimerSnapshot NotSupported =
+            new BulbTimerSnapshot(BulbTimerState.NotSupported, TimeSpan.Zero);
 
         public BulbTimerSnapshot(BulbTimerState state, TimeSpan elapsed)
         {

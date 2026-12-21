@@ -30,6 +30,13 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="Catalogs\BlueprintCatalog.cs" />
+    <Compile Include="Catalogs\BelowZero\BelowZeroAchievement.cs" />
+    <Compile Include="Catalogs\BelowZero\BelowZeroBlueprint.cs" />
+    <Compile Include="Catalogs\BelowZero\BelowZeroCatalog.cs" />
+    <Compile Include="Catalogs\BelowZero\BelowZeroDatabank.cs" />
+    <Compile Include="Catalogs\BelowZero\BelowZeroDisplayNames.cs" />
+    <Compile Include="Catalogs\BelowZero\BelowZeroProgressNames.cs" />
+    <Compile Include="Catalogs\BelowZero\BelowZeroTechType.cs" />
     <Compile Include="Catalogs\DatabankCatalog.cs" />
     <Compile Include="Catalogs\ProgressNameCatalog.cs" />
     <Compile Include="..\Livesplit.Subnautica\Enums\TechType.cs">
@@ -52,6 +59,7 @@
     <Compile Include="Tracking\TrackerService.cs" />
     <Compile Include="Tracking\TrackerSnapshot.cs" />
     <Compile Include="Versions\GameVersionDetector.cs" />
+    <Compile Include="Versions\TrackerGameVersion.cs" />
   </ItemGroup>
   <ItemGroup>
     <Reference Include="LiveSplit.Core">

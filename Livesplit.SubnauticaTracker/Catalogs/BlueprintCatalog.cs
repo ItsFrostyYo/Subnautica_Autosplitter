@@ -1,4 +1,5 @@
 using LiveSplit.SubnauticaTracker.Versions;
+using LiveSplit.SubnauticaTracker.Catalogs.BelowZero;
 using System.Collections.Generic;
 
 namespace LiveSplit.SubnauticaTracker.Catalogs
@@ -51,6 +52,13 @@ namespace LiveSplit.SubnauticaTracker.Catalogs
             }
 
             return result;
+        }
+
+        public static HashSet<int> Create(TrackerGameVersion version)
+        {
+            return version.IsBelowZero
+                ? BelowZeroCatalog.CreateBlueprints(version.BelowZeroVersion)
+                : Create(version.SubnauticaVersion);
         }
     }
 }

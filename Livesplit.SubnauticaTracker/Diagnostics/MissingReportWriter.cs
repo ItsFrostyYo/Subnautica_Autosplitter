@@ -18,7 +18,7 @@ namespace LiveSplit.SubnauticaTracker.Diagnostics
             {
                 "\"" + FilePath + "\"",
                 string.Empty,
-                "# Subnautica Tracker - Missing Blueprints, Databanks & Achievements | Save \""
+                "# " + missing.GameName + " Tracker - Missing Blueprints, Databanks & Achievements | Save \""
                     + missing.SaveSlot + "\"",
                 string.Empty
             };

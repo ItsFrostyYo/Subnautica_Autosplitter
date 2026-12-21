@@ -18,7 +18,7 @@ namespace LiveSplit.SubnauticaTracker.Tracking
 
         private ProcessMemory processMemory;
         private SubnauticaUnlockReader unlockReader;
-        private GameVersionInfo version;
+        private TrackerGameVersion version;
         private DateTime nextInitializeUtc = DateTime.MinValue;
         private DateTime attachedUtc = DateTime.MinValue;
         private volatile TrackerSnapshot snapshot = TrackerSnapshot.Waiting;
@@ -68,7 +68,11 @@ namespace LiveSplit.SubnauticaTracker.Tracking
             get
             {
                 lock (bulbSync)
+                {
+                    if (version != null && !version.SupportsBulbTimer)
+                        return BulbTimerSnapshot.NotSupported;
                     return new BulbTimerSnapshot(bulbState, bulbElapsed);
+                }
             }
         }
         public static string MissingReportPath => MissingReportWriter.FilePath;
@@ -302,7 +306,9 @@ namespace LiveSplit.SubnauticaTracker.Tracking
                         float lost = previousHealth - health;
                         if (lost > 0.0001f)
                         {
-                            bool isIntroDamage = !firstDamageObserved
+                            bool isIntroDamage = version != null
+                                && version.ExcludesIntroDamage
+                                && !firstDamageObserved
                                 && hasGameMode
                                 && IsIntroDamageGameMode(gameMode)
                                 && previousHealth >= 99.9f
@@ -352,6 +358,9 @@ namespace LiveSplit.SubnauticaTracker.Tracking
             {
                 TrackerSnapshot current = snapshot;
                 SubnauticaUnlockReader reader = unlockReader;
+                if (version != null && !version.SupportsBulbTimer)
+                    return;
+
                 if (current.State != TrackerState.Tracking
                     || string.IsNullOrWhiteSpace(current.SaveSlot)
                     || reader == null)
@@ -458,10 +467,16 @@ namespace LiveSplit.SubnauticaTracker.Tracking
             Process process = null;
             try
             {
-                process = Process.GetProcessesByName("Subnautica")
+                process = Process.GetProcesses()
                     .Where(candidate =>
                     {
-                        try { return !candidate.HasExited && candidate.MainModule != null; }
+                        try
+                        {
+                            return !candidate.HasExited
+                                && candidate.MainModule != null
+                                && (candidate.ProcessName.Equals("Subnautica", StringComparison.OrdinalIgnoreCase)
+                                    || candidate.ProcessName.Equals("SubnauticaZero", StringComparison.OrdinalIgnoreCase));
+                        }
                         catch { return false; }
                     })
                     .OrderByDescending(candidate =>
@@ -476,9 +491,9 @@ namespace LiveSplit.SubnauticaTracker.Tracking
                     return false;
                 }
 
-                version = GameVersionDetector.Detect(process);
+                version = TrackerGameVersionDetector.Detect(process);
                 processMemory = new ProcessMemory(process);
-                unlockReader = new SubnauticaUnlockReader(processMemory, version.Version);
+                unlockReader = new SubnauticaUnlockReader(processMemory, version);
                 nextInitializeUtc = DateTime.MinValue;
                 attachedUtc = DateTime.UtcNow;
                 TrackerLog.Info(
@@ -504,7 +519,8 @@ namespace LiveSplit.SubnauticaTracker.Tracking
             TrackerCount achievements)
         {
             TimeSpan explosionTime = TimeSpan.Zero;
-            if (state == TrackerState.Tracking && unlockReader != null)
+            bool supportsExplosionTime = version == null || version.SupportsExplosionTime;
+            if (supportsExplosionTime && state == TrackerState.Tracking && unlockReader != null)
             {
                 if (unlockReader.TryReadExplosionTime(out explosionTime))
                 {
@@ -541,11 +557,16 @@ namespace LiveSplit.SubnauticaTracker.Tracking
                     : DamageStats.Unknown,
                 hasExplosionTime
                     ? new ExplosionTimeStats(true, explosionTime)
-                    : ExplosionTimeStats.Unknown);
+                    : supportsExplosionTime
+                        ? ExplosionTimeStats.Unknown
+                        : ExplosionTimeStats.NotSupported);
         }
 
         private void UpdateBulbCompletion(string saveSlot)
         {
+            if (version != null && !version.SupportsBulbTimer)
+                return;
+
             bool shouldCheck;
             IntPtr worldToCheck;
             lock (bulbSync)
@@ -723,7 +744,7 @@ namespace LiveSplit.SubnauticaTracker.Tracking
 
             if (processMemory != null)
             {
-                TrackerLog.Info("Detached from the Subnautica process.");
+                TrackerLog.Info("Detached from the game process.");
                 processMemory.Dispose();
                 processMemory = null;
             }

@@ -380,6 +380,9 @@ namespace LiveSplit.SubnauticaTracker
 
             if (rowSettings.Category == TrackerRowCategory.ExplosionTime)
             {
+                if (!snapshot.ExplosionTime.Supported)
+                    return "Not Supported";
+
                 string time = snapshot.ExplosionTime.Available
                     ? snapshot.ExplosionTime.Time.ToString(@"h\:mm\:ss")
                     : "-:--:--";
@@ -544,9 +547,13 @@ namespace LiveSplit.SubnauticaTracker
 
         private static string FormatStatus(string version, string status)
         {
-            return string.IsNullOrWhiteSpace(version)
-                ? status
-                : "Subnautica " + version + " - " + status;
+            if (string.IsNullOrWhiteSpace(version))
+                return status;
+
+            string game = version.StartsWith("Below Zero", StringComparison.Ordinal)
+                ? "Subnautica: " + version
+                : "Subnautica " + version;
+            return game + " - " + status;
         }
 
         private static TrackerCount CombineCounts(params TrackerCount[] groups)
