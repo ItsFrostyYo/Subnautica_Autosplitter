@@ -36,6 +36,7 @@ namespace LiveSplit.SubnauticaTracker.Tracking
             TrackerCount.Unknown,
             TrackerCount.Unknown,
             TrackerCount.Unknown,
+            TrackerCount.Unknown,
             DamageStats.Unknown);
 
         public TrackerSnapshot(
@@ -44,6 +45,7 @@ namespace LiveSplit.SubnauticaTracker.Tracking
             string saveSlot,
             TrackerCount blueprints,
             TrackerCount databanks,
+            TrackerCount pdas,
             TrackerCount achievements,
             DamageStats damage,
             ExplosionTimeStats explosionTime = null)
@@ -53,6 +55,7 @@ namespace LiveSplit.SubnauticaTracker.Tracking
             SaveSlot = saveSlot ?? string.Empty;
             Blueprints = blueprints ?? TrackerCount.Unknown;
             Databanks = databanks ?? TrackerCount.Unknown;
+            Pdas = pdas ?? TrackerCount.Unknown;
             Achievements = achievements ?? TrackerCount.Unknown;
             Damage = damage ?? DamageStats.Unknown;
             ExplosionTime = explosionTime ?? ExplosionTimeStats.Unknown;
@@ -63,6 +66,7 @@ namespace LiveSplit.SubnauticaTracker.Tracking
         public string SaveSlot { get; }
         public TrackerCount Blueprints { get; }
         public TrackerCount Databanks { get; }
+        public TrackerCount Pdas { get; }
         public TrackerCount Achievements { get; }
         public DamageStats Damage { get; }
         public ExplosionTimeStats ExplosionTime { get; }

@@ -24,6 +24,8 @@ namespace LiveSplit.SubnauticaTracker.Memory
             int blueprintsTotal,
             int databanksUnlocked,
             int databanksTotal,
+            int pdasUnlocked,
+            int pdasTotal,
             int achievementsUnlocked,
             int achievementsTotal)
         {
@@ -33,6 +35,8 @@ namespace LiveSplit.SubnauticaTracker.Memory
             BlueprintsTotal = blueprintsTotal;
             DatabanksUnlocked = databanksUnlocked;
             DatabanksTotal = databanksTotal;
+            PdasUnlocked = pdasUnlocked;
+            PdasTotal = pdasTotal;
             AchievementsUnlocked = achievementsUnlocked;
             AchievementsTotal = achievementsTotal;
         }
@@ -43,6 +47,8 @@ namespace LiveSplit.SubnauticaTracker.Memory
         public int BlueprintsTotal { get; }
         public int DatabanksUnlocked { get; }
         public int DatabanksTotal { get; }
+        public int PdasUnlocked { get; }
+        public int PdasTotal { get; }
         public int AchievementsUnlocked { get; }
         public int AchievementsTotal { get; }
     }
@@ -96,6 +102,7 @@ namespace LiveSplit.SubnauticaTracker.Memory
 
         private HashSet<int> blueprintUnlockables;
         private HashSet<string> databankUnlockables;
+        private HashSet<string> pdaUnlockables;
         private Dictionary<string, HashSet<int>> achievementRules;
         private HashSet<int> achievementUnlockables;
         private DateTime nextCatalogRefreshUtc = DateTime.MinValue;
@@ -333,7 +340,7 @@ namespace LiveSplit.SubnauticaTracker.Memory
         public bool TryRead(out UnlockReadResult result)
         {
             LastError = string.Empty;
-            result = new UnlockReadResult(UnlockReaderState.Initializing, string.Empty, 0, 0, 0, 0, 0, 0);
+            result = new UnlockReadResult(UnlockReaderState.Initializing, string.Empty, 0, 0, 0, 0, 0, 0, 0, 0);
             if (!IsInitialized || !memory.IsAlive)
             {
                 LastError = !memory.IsAlive ? "The attached game process exited." : "The reader is not initialized.";
@@ -355,7 +362,7 @@ namespace LiveSplit.SubnauticaTracker.Memory
                 result = new UnlockReadResult(
                     UnlockReaderState.MainMenu,
                     string.Empty,
-                    0, 0, 0, 0, 0, 0);
+                    0, 0, 0, 0, 0, 0, 0, 0);
                 return true;
             }
 
@@ -372,18 +379,20 @@ namespace LiveSplit.SubnauticaTracker.Memory
             {
                 LastError = "No active loaded save (Player.main/slot is empty).";
                 ClearMissingItems();
-                result = new UnlockReadResult(UnlockReaderState.MainMenu, string.Empty, 0, 0, 0, 0, 0, 0);
+                result = new UnlockReadResult(UnlockReaderState.MainMenu, string.Empty, 0, 0, 0, 0, 0, 0, 0, 0);
                 return true;
             }
 
             DateTime now = DateTime.UtcNow;
             if (blueprintUnlockables == null
                 || databankUnlockables == null
+                || pdaUnlockables == null
                 || achievementRules == null
                 || now >= nextCatalogRefreshUtc)
             {
                 HashSet<int> newBlueprints;
                 HashSet<string> newDatabanks;
+                HashSet<string> newPdas;
                 Dictionary<string, HashSet<int>> newAchievementRules;
                 HashSet<int> newAchievements;
                 if (!TryBuildBlueprintCatalog(out newBlueprints))
@@ -391,7 +400,7 @@ namespace LiveSplit.SubnauticaTracker.Memory
                     LastError = "Could not build the blueprint catalog from live game data. "
                         + LastError
                         + AppendMemoryError();
-                    result = new UnlockReadResult(UnlockReaderState.Initializing, saveSlot, 0, 0, 0, 0, 0, 0);
+                    result = new UnlockReadResult(UnlockReaderState.Initializing, saveSlot, 0, 0, 0, 0, 0, 0, 0, 0);
                     return true;
                 }
                 if (!TryBuildDatabankCatalog(out newDatabanks))
@@ -399,19 +408,27 @@ namespace LiveSplit.SubnauticaTracker.Memory
                     LastError = "Could not build the databank catalog from live game data. "
                         + LastError
                         + AppendMemoryError();
-                    result = new UnlockReadResult(UnlockReaderState.Initializing, saveSlot, 0, 0, 0, 0, 0, 0);
+                    result = new UnlockReadResult(UnlockReaderState.Initializing, saveSlot, 0, 0, 0, 0, 0, 0, 0, 0);
+                    return true;
+                }
+                newPdas = PdaCatalog.Create(version);
+                if (newPdas.Count == 0)
+                {
+                    LastError = "Could not build the physical PDA catalog.";
+                    result = new UnlockReadResult(UnlockReaderState.Initializing, saveSlot, 0, 0, 0, 0, 0, 0, 0, 0);
                     return true;
                 }
                 if (!TryBuildAchievementCatalog(out newAchievementRules, out newAchievements))
                 {
                     LastError = "Could not build the achievement catalog from OnGoalUnlockData."
                         + AppendMemoryError();
-                    result = new UnlockReadResult(UnlockReaderState.Initializing, saveSlot, 0, 0, 0, 0, 0, 0);
+                    result = new UnlockReadResult(UnlockReaderState.Initializing, saveSlot, 0, 0, 0, 0, 0, 0, 0, 0);
                     return true;
                 }
 
                 blueprintUnlockables = newBlueprints;
                 databankUnlockables = newDatabanks;
+                pdaUnlockables = newPdas;
                 achievementRules = newAchievementRules;
                 achievementUnlockables = newAchievements;
                 if (!catalogLogged)
@@ -420,6 +437,7 @@ namespace LiveSplit.SubnauticaTracker.Memory
                     TrackerLog.Info(
                         "Catalogs ready: blueprints " + blueprintUnlockables.Count
                         + ", databanks " + databankUnlockables.Count
+                        + ", PDA's " + pdaUnlockables.Count
                         + ", achievements " + achievementUnlockables.Count + ".");
                 }
                 // The version's blueprint set and PDA mapping are immutable for
@@ -435,7 +453,7 @@ namespace LiveSplit.SubnauticaTracker.Memory
             {
                 LastError = "Could not read the current save's KnownTech set."
                     + AppendMemoryError();
-                result = new UnlockReadResult(UnlockReaderState.Initializing, saveSlot, 0, 0, 0, 0, 0, 0);
+                result = new UnlockReadResult(UnlockReaderState.Initializing, saveSlot, 0, 0, 0, 0, 0, 0, 0, 0);
                 return true;
             }
 
@@ -446,7 +464,7 @@ namespace LiveSplit.SubnauticaTracker.Memory
             {
                 LastError = "Could not read the current save's PDAEncyclopedia.entries dictionary."
                     + AppendMemoryError();
-                result = new UnlockReadResult(UnlockReaderState.Initializing, saveSlot, 0, 0, 0, 0, 0, 0);
+                result = new UnlockReadResult(UnlockReaderState.Initializing, saveSlot, 0, 0, 0, 0, 0, 0, 0, 0);
                 return true;
             }
 
@@ -462,7 +480,7 @@ namespace LiveSplit.SubnauticaTracker.Memory
             {
                 LastError = "Could not read the current save's StoryGoalManager.completedGoals set."
                     + AppendMemoryError();
-                result = new UnlockReadResult(UnlockReaderState.Initializing, saveSlot, 0, 0, 0, 0, 0, 0);
+                result = new UnlockReadResult(UnlockReaderState.Initializing, saveSlot, 0, 0, 0, 0, 0, 0, 0, 0);
                 return true;
             }
 
@@ -481,6 +499,7 @@ namespace LiveSplit.SubnauticaTracker.Memory
 
             int blueprintCount = currentBlueprints.Count(blueprintUnlockables.Contains);
             int databankCount = currentDatabanks.Count(databankUnlockables.Contains);
+            int pdaCount = currentDatabanks.Count(pdaUnlockables.Contains);
             int achievementCount = currentAchievements.Count;
 
             lock (missingItemsSync)
@@ -499,6 +518,8 @@ namespace LiveSplit.SubnauticaTracker.Memory
                 blueprintUnlockables.Count,
                 databankCount,
                 databankUnlockables.Count,
+                pdaCount,
+                pdaUnlockables.Count,
                 achievementCount,
                 achievementUnlockables.Count);
             return true;
@@ -836,6 +857,7 @@ namespace LiveSplit.SubnauticaTracker.Memory
                     || string.IsNullOrWhiteSpace(lastSaveSlot)
                     || blueprintUnlockables == null
                     || databankUnlockables == null
+                    || pdaUnlockables == null
                     || achievementUnlockables == null
                     || achievementRules == null)
                 {
@@ -862,8 +884,19 @@ namespace LiveSplit.SubnauticaTracker.Memory
                             .Select(rule => rule.Key)
                             .OrderBy(goal => goal, StringComparer.OrdinalIgnoreCase)))
                     .ToArray();
+                string[] pdas = pdaUnlockables
+                    .Except(lastDatabanks, StringComparer.OrdinalIgnoreCase)
+                    .OrderBy(key => ProgressNameCatalog.GetDatabankName(key, version), StringComparer.OrdinalIgnoreCase)
+                    .Select(key => ProgressNameCatalog.FormatDatabank(key, version))
+                    .ToArray();
 
-                missing = new MissingItems(version.GameName, lastSaveSlot, blueprints, databanks, achievements);
+                missing = new MissingItems(
+                    version.GameName,
+                    lastSaveSlot,
+                    blueprints,
+                    databanks,
+                    achievements,
+                    pdas);
                 return true;
             }
         }

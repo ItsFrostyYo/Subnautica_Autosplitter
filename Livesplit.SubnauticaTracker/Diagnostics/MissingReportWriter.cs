@@ -12,7 +12,7 @@ namespace LiveSplit.SubnauticaTracker.Diagnostics
             AppDomain.CurrentDomain.BaseDirectory,
             "SubnauticaTracker.Missing.Log");
 
-        public static void Write(MissingItems missing)
+        public static void Write(MissingItems missing, bool includePdas)
         {
             var lines = new List<string>
             {
@@ -25,6 +25,8 @@ namespace LiveSplit.SubnauticaTracker.Diagnostics
             AddSection(lines, "# Blueprints", missing.Blueprints);
             AddSection(lines, "# Databanks", missing.Databanks);
             AddSection(lines, "# Achievements", missing.Achievements);
+            if (includePdas)
+                AddSection(lines, "# PDA's", missing.Pdas);
 
             File.WriteAllLines(FilePath, lines, new UTF8Encoding(false));
         }

@@ -38,6 +38,7 @@
     <Compile Include="Catalogs\BelowZero\BelowZeroProgressNames.cs" />
     <Compile Include="Catalogs\BelowZero\BelowZeroTechType.cs" />
     <Compile Include="Catalogs\DatabankCatalog.cs" />
+    <Compile Include="Catalogs\PdaCatalog.cs" />
     <Compile Include="Catalogs\ProgressNameCatalog.cs" />
     <Compile Include="..\Livesplit.Subnautica\Enums\TechType.cs">
       <Link>Catalogs\TechType.cs</Link>

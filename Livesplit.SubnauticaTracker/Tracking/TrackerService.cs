@@ -26,6 +26,7 @@ namespace LiveSplit.SubnauticaTracker.Tracking
         private string lastLoggedSlot = string.Empty;
         private int lastLoggedBlueprints = -1;
         private int lastLoggedDatabanks = -1;
+        private int lastLoggedPdas = -1;
         private int lastLoggedAchievements = -1;
         private int lastLoggedDamageHits = -1;
         private double lastLoggedDamageTotal = -1d;
@@ -77,7 +78,7 @@ namespace LiveSplit.SubnauticaTracker.Tracking
         }
         public static string MissingReportPath => MissingReportWriter.FilePath;
 
-        public bool TryWriteMissingReport(out string path, out string error)
+        public bool TryWriteMissingReport(bool includePdas, out string path, out string error)
         {
             path = MissingReportWriter.FilePath;
             error = string.Empty;
@@ -94,7 +95,7 @@ namespace LiveSplit.SubnauticaTracker.Tracking
 
             try
             {
-                MissingReportWriter.Write(missing);
+                MissingReportWriter.Write(missing, includePdas);
                 TrackerLog.Info("Missing report written: " + path);
                 return true;
             }
@@ -130,6 +131,7 @@ namespace LiveSplit.SubnauticaTracker.Tracking
                             TrackerState.WaitingForGame,
                             string.Empty,
                             string.Empty,
+                            TrackerCount.Unknown,
                             TrackerCount.Unknown,
                             TrackerCount.Unknown,
                             TrackerCount.Unknown,
@@ -213,7 +215,8 @@ namespace LiveSplit.SubnauticaTracker.Tracking
                             read.SaveSlot,
                             new TrackerCount(true, read.BlueprintsUnlocked, read.BlueprintsTotal),
                             new TrackerCount(true, read.DatabanksUnlocked, read.DatabanksTotal),
-                            new TrackerCount(true, read.AchievementsUnlocked, read.AchievementsTotal)));
+                            new TrackerCount(true, read.AchievementsUnlocked, read.AchievementsTotal),
+                            new TrackerCount(true, read.PdasUnlocked, read.PdasTotal)));
                         break;
 
                     default:
@@ -240,6 +243,7 @@ namespace LiveSplit.SubnauticaTracker.Tracking
                     TrackerState.Error,
                     version?.DisplayName ?? string.Empty,
                     string.Empty,
+                    TrackerCount.Unknown,
                     TrackerCount.Unknown,
                     TrackerCount.Unknown,
                     TrackerCount.Unknown,
@@ -516,7 +520,8 @@ namespace LiveSplit.SubnauticaTracker.Tracking
             string saveSlot,
             TrackerCount blueprints,
             TrackerCount databanks,
-            TrackerCount achievements)
+            TrackerCount achievements,
+            TrackerCount pdas = null)
         {
             TimeSpan explosionTime = TimeSpan.Zero;
             bool supportsExplosionTime = version == null || version.SupportsExplosionTime;
@@ -551,6 +556,7 @@ namespace LiveSplit.SubnauticaTracker.Tracking
                 saveSlot,
                 blueprints,
                 databanks,
+                pdas ?? TrackerCount.Unknown,
                 achievements,
                 state == TrackerState.Tracking
                     ? GetDamageStats(saveSlot)
@@ -702,6 +708,7 @@ namespace LiveSplit.SubnauticaTracker.Tracking
                 && string.Equals(next.SaveSlot, lastLoggedSlot, StringComparison.Ordinal)
                 && next.Blueprints.Unlocked == lastLoggedBlueprints
                 && next.Databanks.Unlocked == lastLoggedDatabanks
+                && next.Pdas.Unlocked == lastLoggedPdas
                 && next.Achievements.Unlocked == lastLoggedAchievements
                 && next.Damage.Hits == lastLoggedDamageHits
                 && Math.Abs(next.Damage.TotalDamage - lastLoggedDamageTotal) < 0.0001d)
@@ -717,6 +724,7 @@ namespace LiveSplit.SubnauticaTracker.Tracking
             lastLoggedSlot = next.SaveSlot;
             lastLoggedBlueprints = next.Blueprints.Unlocked;
             lastLoggedDatabanks = next.Databanks.Unlocked;
+            lastLoggedPdas = next.Pdas.Unlocked;
             lastLoggedAchievements = next.Achievements.Unlocked;
             lastLoggedDamageHits = next.Damage.Hits;
             lastLoggedDamageTotal = next.Damage.TotalDamage;
@@ -727,6 +735,7 @@ namespace LiveSplit.SubnauticaTracker.Tracking
                 + (next.State == TrackerState.Tracking
                     ? ", BP " + next.Blueprints.Unlocked + "/" + next.Blueprints.Total
                         + ", DB " + next.Databanks.Unlocked + "/" + next.Databanks.Total
+                        + ", PDA " + next.Pdas.Unlocked + "/" + next.Pdas.Total
                         + ", A " + next.Achievements.Unlocked + "/" + next.Achievements.Total
                         + ", hits " + next.Damage.Hits
                         + ", damage " + Math.Floor(next.Damage.TotalDamage).ToString("0")

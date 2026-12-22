@@ -16,6 +16,7 @@ namespace LiveSplit.SubnauticaTracker
             "Blueprints & Databanks",
             "Blueprints",
             "Databanks",
+            "PDA's",
             "Achievements",
             "Damage Taken",
             "Explosion Time",
@@ -354,7 +355,7 @@ namespace LiveSplit.SubnauticaTracker
         public XmlNode GetSettings(XmlDocument document)
         {
             XmlElement settings = document.CreateElement("Settings");
-            SettingsHelper.CreateSetting(document, settings, "Version", "6.0");
+            SettingsHelper.CreateSetting(document, settings, "Version", "7.0");
             SettingsHelper.CreateSetting(document, settings, "BackgroundColor", BackgroundColor);
             SettingsHelper.CreateSetting(document, settings, "BackgroundColor2", BackgroundColor2);
             SettingsHelper.CreateSetting(document, settings, "BackgroundGradient", BackgroundGradient);
@@ -419,6 +420,8 @@ namespace LiveSplit.SubnauticaTracker
                     return "Blueprints";
                 case TrackerRowCategory.Databanks:
                     return "Databanks";
+                case TrackerRowCategory.Pdas:
+                    return "PDA's";
                 case TrackerRowCategory.Achievements:
                     return "Achievements";
                 case TrackerRowCategory.DamageTaken:
@@ -442,6 +445,8 @@ namespace LiveSplit.SubnauticaTracker
                     return TrackerRowCategory.Blueprints;
                 case "Databanks":
                     return TrackerRowCategory.Databanks;
+                case "PDA's":
+                    return TrackerRowCategory.Pdas;
                 case "Achievements":
                     return TrackerRowCategory.Achievements;
                 case "Damage Taken":
@@ -487,6 +492,16 @@ namespace LiveSplit.SubnauticaTracker
                 Category = category,
                 DisplayValue = TrackerRowSettings.GetDefaultDisplayValue(category)
             };
+        }
+
+        public bool UsesCategory(TrackerRowCategory category)
+        {
+            for (int i = 0; i < rowCount; i++)
+            {
+                if (rows[i].Category == category)
+                    return true;
+            }
+            return false;
         }
 
         private static Button CreateColorButton()

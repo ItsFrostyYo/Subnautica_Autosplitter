@@ -15,6 +15,7 @@ namespace LiveSplit.SubnauticaTracker
         BlueprintsAndDatabanks,
         Blueprints,
         Databanks,
+        Pdas,
         Achievements,
         DamageTaken,
         ExplosionTime,

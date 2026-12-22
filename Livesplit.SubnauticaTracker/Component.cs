@@ -72,7 +72,10 @@ namespace LiveSplit.SubnauticaTracker
         {
             string path;
             string error;
-            if (!tracker.TryWriteMissingReport(out path, out error))
+            if (!tracker.TryWriteMissingReport(
+                Settings.UsesCategory(TrackerRowCategory.Pdas),
+                out path,
+                out error))
             {
                 if (!string.IsNullOrWhiteSpace(error))
                 {
@@ -164,6 +167,7 @@ namespace LiveSplit.SubnauticaTracker
             cache["Version"] = snapshot.Version;
             cache["Blueprints"] = CountHash(snapshot.Blueprints);
             cache["Databanks"] = CountHash(snapshot.Databanks);
+            cache["Pdas"] = CountHash(snapshot.Pdas);
             cache["Achievements"] = CountHash(snapshot.Achievements);
             cache["Damage"] = DamageHash(snapshot.Damage);
             cache["ExplosionTime"] = snapshot.ExplosionTime.Available
@@ -446,6 +450,12 @@ namespace LiveSplit.SubnauticaTracker
                     count = snapshot.Databanks;
                     fullName = "Databanks";
                     compactName = "DB's";
+                    break;
+
+                case TrackerRowCategory.Pdas:
+                    count = snapshot.Pdas;
+                    fullName = "PDA's";
+                    compactName = "PDA";
                     break;
 
                 case TrackerRowCategory.Achievements:
